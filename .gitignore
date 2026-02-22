@@ -1,0 +1,14 @@
+# virtual environments
+.venv/
+venv/
+venv311/
+
+# python cache
+__pycache__/
+*.pyc
+
+# env secrets
+.env
+
+# mac
+.DS_Store
