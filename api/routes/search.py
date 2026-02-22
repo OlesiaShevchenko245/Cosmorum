@@ -39,7 +39,6 @@ async def search(q: str = Query(..., min_length=1), filter: str = Query("all")):
                 "image_url": obs.get("image_url", ""),
                 "user_id": str(obs["user_id"])
             })
-
     elif filter == "objects":
         observation_matches = observations.find({
             "objects_in_field.name": {"$regex": q, "$options": "i"}

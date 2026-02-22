@@ -1,8 +1,12 @@
+import os
 from fastapi import APIRouter, HTTPException
 from bson import ObjectId
 from api.db import users, observations
 
 router = APIRouter()
+
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000")
+
 
 @router.get("/users/{user_id}")
 async def get_user_profile(user_id: str):
@@ -12,7 +16,7 @@ async def get_user_profile(user_id: str):
 
     avatar_url = user.get("avatar_url", "/photos/home/default-avatar.jpg")
     if not avatar_url.startswith("http"):
-        avatar_url = f"http://localhost:8000{avatar_url}"
+        avatar_url = f"{PUBLIC_BASE_URL}{avatar_url}"
 
     return {
         "id": str(user["_id"]),
@@ -21,6 +25,7 @@ async def get_user_profile(user_id: str):
         "avatar_url": avatar_url,
         "observation_count": observations.count_documents({"user_id": ObjectId(user_id)})
     }
+
 
 @router.get("/users/{user_id}/observations")
 async def get_user_observations(user_id: str):
@@ -33,4 +38,3 @@ async def get_user_observations(user_id: str):
         "calibration": obs.get("calibration", {}),
         "objects_in_field": obs.get("objects_in_field", [])
     } for obs in obs_list]
-

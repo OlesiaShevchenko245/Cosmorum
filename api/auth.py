@@ -28,10 +28,12 @@ RESET_TOKEN_EXPIRE_MINUTES = int(os.getenv("RESET_TOKEN_EXPIRE_MINUTES", "30"))
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/users/login")
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
 
 reset_tokens: Collection = db.reset_tokens
 
+print("JWT_SECRET loaded:", bool(SECRET_KEY), "len=", len(SECRET_KEY))
+print("ALGORITHM:", ALGORITHM)
 
 class EmailRequest(BaseModel):
     email: EmailStr
@@ -48,19 +50,21 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 def create_access_token(user_id: str, expires_delta: Optional[timedelta] = None) -> str:
     to_encode: dict[str, Any] = {"sub": user_id}
     expire = datetime.utcnow() + (expires_delta or timedelta(hours=ACCESS_TOKEN_EXPIRE_HOURS))
-    to_encode["exp"] = int(expire.timestamp()) 
+    to_encode["exp"] = expire  
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-
 
 async def get_current_user(token: str = Depends(oauth2_scheme)) -> dict:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
     )
-
+    print("TOKEN RECEIVED:", token[:20], "...")
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         user_id: str | None = payload.get("sub")
+        print("DECODED SUB:", user_id)
+        print("DB NAME:", db.name)
+        print("USERS COUNT:", db.users.count_documents({}))
         if not user_id:
             raise credentials_exception
     except JWTError:
