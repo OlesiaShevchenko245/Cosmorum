@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 import os
 
 from api.utils.email import send_email
+from api.models import EmailSchema
 
 load_dotenv()
 
@@ -54,8 +55,8 @@ def subscribe_to_event(event_id: str, email: str):
         {"$addToSet": {"subscribers": email}}
     )
 
-def send_event_notifications():
-    today = datetime.now()
+async def send_event_notifications():
+    today = datetime.now(timezone.utc)
     tomorrow = today + timedelta(days=1)
 
     start_of_day = tomorrow.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -67,13 +68,15 @@ def send_event_notifications():
 
     for event in upcoming_events:
         for subscriber in event.get("subscribers", []):
-            send_email(
-                subscriber,
-                f"Reminder: Upcoming Event - {event['title']}",
-                f"Dear subscriber,\n\n"
-                f"This is a reminder about the upcoming event: {event['title']}\n\n"
-                f"Event Date: {event['event_date']}\n"
-                f"Description: {event['description']}\n\n"
-                f"For more details, visit: {event.get('source_url', 'N/A')}\n\n"
-                f"Best regards,\nCosmorum Team"
-            )
+            await send_email(EmailSchema(
+                email=subscriber,
+                subject=f"Reminder: Upcoming Event - {event.get('title', 'Event')}",
+                body=(
+                    "Dear subscriber,\n\n"
+                    f"This is a reminder about the upcoming event: {event.get('title', 'Event')}\n\n"
+                    f"Event Date: {event.get('event_date', 'N/A')}\n"
+                    f"Description: {event.get('description', 'N/A')}\n\n"
+                    f"For more details, visit: {event.get('source_url', 'N/A')}\n\n"
+                    "Best regards,\nCosmorum Team"
+                )
+            ))

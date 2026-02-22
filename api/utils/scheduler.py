@@ -1,12 +1,22 @@
+import asyncio
+import logging
 from datetime import datetime, timedelta
 from apscheduler.schedulers.background import BackgroundScheduler
-from api.utils.email import send_subscription_email
 from dateutil.parser import isoparse
 
+logger = logging.getLogger(__name__)
+
+
 def send_reminders():
+    """Synchronous wrapper that runs the async reminder logic in an event loop."""
+    asyncio.run(_send_reminders_async())
+
+
+async def _send_reminders_async():
     from api.db import astronomical_events
-    tomorrow = datetime.utcnow() + timedelta(days=1)
-    tomorrow_date = tomorrow.date()
+    from api.utils.email import send_subscription_email
+
+    tomorrow_date = (datetime.utcnow() + timedelta(days=1)).date()
 
     events = astronomical_events.find({
         "$or": [
@@ -16,16 +26,21 @@ def send_reminders():
     })
 
     for event in events:
-        event_date = event.get("start_time") or event.get("event_date")
-        if not event_date:
+        raw_date = event.get("start_time") or event.get("event_date")
+        if not raw_date:
             continue
 
-        event_datetime = isoparse(event_date)
-        if event_datetime.date() == tomorrow_date:
-            for email in event.get("subscribers", []):
-                send_subscription_email(email, event["title"])
+        try:
+            event_datetime = isoparse(raw_date) if isinstance(raw_date, str) else raw_date
+            if event_datetime.date() == tomorrow_date:
+                for email in event.get("subscribers", []):
+                    await send_subscription_email(email, event["title"])
+        except Exception as e:
+            logger.error(f"Failed to process event {event.get('_id')}: {e}")
+
 
 def start_scheduler():
     scheduler = BackgroundScheduler()
-    scheduler.add_job(send_reminders, "cron", hour=12) 
+    scheduler.add_job(send_reminders, "cron", hour=12)
     scheduler.start()
+    logger.info("Scheduler started.")

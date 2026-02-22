@@ -10,12 +10,17 @@ from uuid import uuid4
 from api.utils.reset_email import send_reset_email
 from pymongo.collection import Collection
 from pydantic import BaseModel, EmailStr
+from typing import Any, Optional
 
 router = APIRouter()
 
-SECRET_KEY = os.getenv("JWT_SECRET")
-if not SECRET_KEY:
-    raise ValueError("JWT_SECRET is not set in environment variables")
+def env_required(name: str) -> str:
+    v = os.getenv(name)
+    if not v:
+        raise ValueError(f"{name} is not set in environment variables")
+    return v
+
+SECRET_KEY: str = env_required("JWT_SECRET")
 
 ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_HOURS = int(os.getenv("ACCESS_TOKEN_EXPIRE_HOURS", "2"))
@@ -40,10 +45,10 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
 
 
-def create_access_token(user_id: str, expires_delta: timedelta | None = None) -> str:
-    to_encode = {"sub": user_id}
+def create_access_token(user_id: str, expires_delta: Optional[timedelta] = None) -> str:
+    to_encode: dict[str, Any] = {"sub": user_id}
     expire = datetime.utcnow() + (expires_delta or timedelta(hours=ACCESS_TOKEN_EXPIRE_HOURS))
-    to_encode.update({"exp": expire})
+    to_encode["exp"] = int(expire.timestamp()) 
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 

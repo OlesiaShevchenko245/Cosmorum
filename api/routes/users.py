@@ -84,24 +84,23 @@ async def update_me(
     username: str = Form(...),
     bio: str = Form(...),
     file: UploadFile = File(None),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
 ):
-    update_data = {
-        "username": username,
-        "bio": bio
-    }
-    if file:
-        safe_filename = file.filename.replace(" ", "_")
-        file_location = f"static/avatars/{current_user['id']}_{safe_filename}"
+    update_data = {"username": username, "bio": bio}
 
+    if file:
+        filename = (file.filename or "avatar").strip()
+        safe_filename = (filename.replace(" ", "_")) or "avatar"
+
+        file_location = f"static/avatars/{current_user['id']}_{safe_filename}"
         os.makedirs(os.path.dirname(file_location), exist_ok=True)
 
         with open(file_location, "wb") as f:
             f.write(await file.read())
+
         update_data["avatar_url"] = f"/{file_location}"
 
     users.update_one({"_id": ObjectId(current_user["id"])}, {"$set": update_data})
-    print(f"Updated avatar URL: {update_data.get('avatar_url')}")
     return {"message": "Profile updated successfully"}
 
 @router.delete("/me")

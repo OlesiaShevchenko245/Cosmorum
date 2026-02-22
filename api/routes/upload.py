@@ -25,7 +25,10 @@ async def upload_image(file: UploadFile = File(...)):
     try:
         client = AstrometryClient(API_KEY)
 
-        suffix = os.path.splitext(file.filename)[-1] or ".jpg"
+        filename = file.filename or ""
+        _, ext = os.path.splitext(filename)
+        suffix = ext.lower() if ext else ".jpg"
+
         with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
             shutil.copyfileobj(file.file, tmp)
             tmp_path = tmp.name
